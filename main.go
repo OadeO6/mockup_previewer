@@ -16,35 +16,17 @@ import (
 )
 
 
-const (
-	header = `<!DOCTYPE html>
-	<html>
+const defaultTemplate = `<!DOCTYPE html>
+<html>
 	<head>
-	<meta http-equiv="content-type" content="text/html; charset=utf-8">
-	<title>Mark-down Preview Tool</title>
-	</head>
-	`
-
-	footer = `
-	<body>
-	</body>
-	</html>
-	`
-
-	defaultTemplate = `<!DOCTYPE html>
-
-	<html>
-	<head>
-	<meta http-equiv="content-type" content="text/html; charset=utf-8">
-	<title>{{ .Title }}</title>
+		<meta http-equiv="content-type" content="text/html; charset=utf-8">
+		<title>{{ .Title }}</title>
 	</head>
 	<body>
-	{{ .Body }}
+		{{ .Body }}
 	</body>
-	</html>
+</html>
 	`
-)
-
 type content struct {
 	Title string
 	Body template.HTML
@@ -133,18 +115,12 @@ func preview(outPutFile string) error {
 	}
 	cPramas = append(cPramas, outPutFile)
 
-	// exec.Command already handles this
-	// cPath, err := exec.LookPath(cName)
-	// if err != nil {
-	// 	return err
-	// }
-
 	return exec.Command(cName, cPramas...).Run()
 }
 
 func main(){
 	fileName := flag.String("f", "",  "MockUp File Name")
-	customTemplate := flag.String("t", "", "Custom Template File: expects .Title and .Body fields")
+	customTemplate := flag.String("t", "", "Custom Template File Name: expects .Title and .Body fields")
 	skipPreview := flag.Bool("s", false, "Skip Preview")
 	flag.Parse()
 	if *fileName == "" {
