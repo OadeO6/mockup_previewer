@@ -51,7 +51,16 @@ func run(fileName string) error {
 		os.Exit(1)
 	}
 	html := parseInput(data)
-	return saveToHtml("temp.html", html)
+	tempFile, err := os.CreateTemp("", "mdp*.html")
+	if err != nil {
+		return err
+	}
+	if err := tempFile.Close(); err != nil {
+		return err
+	}
+	outFileName := tempFile.Name()
+	fmt.Println(outFileName)
+	return saveToHtml(outFileName, html)
 }
 
 func main(){
@@ -61,7 +70,7 @@ func main(){
 		flag.Usage()
 		os.Exit(1)
 	}
-	if err := run(*fileName); err == nil {
+	if err := run(*fileName); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
