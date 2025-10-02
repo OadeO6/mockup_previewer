@@ -5,6 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
+	"runtime"
 
 	"github.com/russross/blackfriday/v2"
 
@@ -44,7 +46,7 @@ func saveToHtml(outPutFile string, data []byte) error {
 	return os.WriteFile(outPutFile, data, 0644)
 }
 
-func run(fileName string) error {
+func run(fileName string, skipPreview bool) error {
 	data, err := os.ReadFile(fileName)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -60,17 +62,51 @@ func run(fileName string) error {
 	}
 	outFileName := tempFile.Name()
 	fmt.Println(outFileName)
-	return saveToHtml(outFileName, html)
+	if err :=  saveToHtml(outFileName, html); err != nil {
+		return err
+	}
+	if skipPreview == false {
+		return preview(outFileName)
+	}
+	return nil
+}
+
+
+func preview(outPutFile string) error {
+	var cName string
+	cPramas := []string{}
+
+	switch runtime.GOOS {
+	case "linux":
+		cName =  "xdg-open"
+	case "windows":
+		cName = "cmd.exe"
+		cPramas = []string{"/C", "start"}
+	case "darwin":
+		cName = "open"
+	default:
+		return fmt.Errorf("Operating System not supported")
+	}
+	cPramas = append(cPramas, outPutFile)
+
+	// exec.Command already handles this
+	// cPath, err := exec.LookPath(cName)
+	// if err != nil {
+	// 	return err
+	// }
+
+	return exec.Command(cName, cPramas...).Run()
 }
 
 func main(){
-	fileName := flag.String("f", "",  "File ")
+	fileName := flag.String("f", "",  "MockUp File Name")
+	skipPreview := flag.Bool("s", false, "Skip Preview")
 	flag.Parse()
 	if *fileName == "" {
 		flag.Usage()
 		os.Exit(1)
 	}
-	if err := run(*fileName); err != nil {
+	if err := run(*fileName, *skipPreview); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
