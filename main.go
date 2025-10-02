@@ -11,6 +11,8 @@ import (
 	"github.com/russross/blackfriday/v2"
 
 	"github.com/microcosm-cc/bluemonday"
+
+	"html/template"
 )
 
 
@@ -28,31 +30,73 @@ const (
 	</body>
 	</html>
 	`
+
+	defaultTemplate = `<!DOCTYPE html>
+
+	<html>
+	<head>
+	<meta http-equiv="content-type" content="text/html; charset=utf-8">
+	<title>{{ .Title }}</title>
+	</head>
+	<body>
+	{{ .Body }}
+	</body>
+	</html>
+	`
 )
 
-func parseInput(input []byte) []byte {
+type content struct {
+	Title string
+	Body template.HTML
+}
+
+func parseInput(input []byte, tempFileName string) ([]byte, error) {
 	output := blackfriday.Run(input)
 	body := bluemonday.UGCPolicy().SanitizeBytes(output)
 
-	var buffer bytes.Buffer
 
-	buffer.WriteString(header)
-	buffer.Write(body)
-	buffer.WriteString(footer)
-	return buffer.Bytes()
+	var err error
+	var t *template.Template
+
+	if tempFileName != "" {
+		t, err = template.ParseFiles(tempFileName)
+	} else {
+
+		t, err = template.New("mdp").Parse(defaultTemplate)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	c := content{
+		Title: "Markdown Preview Tool",
+		Body: template.HTML(body),
+	}
+	var buffer bytes.Buffer
+	if err := t.Execute(&buffer, c); err != nil {
+		return nil, err
+	}
+
+	// buffer.WriteString(header)
+	// buffer.Write(body)
+	// buffer.WriteString(footer)
+	return buffer.Bytes(), nil
 }
 
 func saveToHtml(outPutFile string, data []byte) error {
 	return os.WriteFile(outPutFile, data, 0644)
 }
 
-func run(fileName string, skipPreview bool) error {
+func run(fileName string, skipPreview bool, templateName string) error {
 	data, err := os.ReadFile(fileName)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	html := parseInput(data)
+	html, err := parseInput(data, templateName)
+	if err != nil {
+		return err
+	}
 	tempFile, err := os.CreateTemp("", "mdp*.html")
 	if err != nil {
 		return err
@@ -100,13 +144,14 @@ func preview(outPutFile string) error {
 
 func main(){
 	fileName := flag.String("f", "",  "MockUp File Name")
+	customTemplate := flag.String("t", "", "Custom Template File: expects .Title and .Body fields")
 	skipPreview := flag.Bool("s", false, "Skip Preview")
 	flag.Parse()
 	if *fileName == "" {
 		flag.Usage()
 		os.Exit(1)
 	}
-	if err := run(*fileName, *skipPreview); err != nil {
+	if err := run(*fileName, *skipPreview, *customTemplate); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
